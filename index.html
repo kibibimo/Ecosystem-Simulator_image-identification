@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Ecosystem Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF7;
+            color: #4F4A45;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #A87676;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .species-node {
+            transition: all 0.5s ease-in-out;
+            border: 2px solid;
+        }
+        .fade-out {
+            opacity: 0.3;
+            filter: grayscale(100%);
+        }
+        .border-apex { border-color: #A87676; }
+        .bg-apex { background-color: #A87676; color: white; }
+        .border-meso { border-color: #E1C78F; }
+        .bg-meso { background-color: #E1C78F; color: #4F4A45;}
+        .border-herbivore { border-color: #6B8A7A; }
+        .bg-herbivore { background-color: #6B8A7A; color: white; }
+        .border-producer { border-color: #B2A59B; }
+        .bg-producer { background-color: #B2A59B; color: white; }
+        .border-unknown { border-color: #9ca3af; }
+        .bg-unknown { background-color: #9ca3af; color: white; }
+        
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #4f4a45;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #upload-screen { transition: opacity 0.5s ease-out; }
+        #simulation-screen { transition: opacity 0.5s ease-in; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <main class="container mx-auto px-4 py-8 md:py-12">
+        
+        <!-- Step 1: Identification Screen -->
+        <div id="upload-screen">
+            <header class="text-center mb-10">
+                <h1 class="text-4xl md:text-5xl font-bold text-[#A87676] mb-2">AI Ecosystem Simulator</h1>
+                <p class="text-lg text-gray-600 max-w-3xl mx-auto">Powered by an AI Ecologist</p>
+            </header>
+            <section class="max-w-2xl mx-auto bg-white p-8 rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-bold text-center mb-2">Step 1: Identify a Species</h2>
+                <p class="text-center text-gray-600 mb-6">Upload an image of an animal or plant to begin. The AI will identify it from the filename and build its ecosystem.</p>
+                
+                <div id="image-upload-box" class="mt-4 flex justify-center rounded-lg border border-dashed border-gray-900/25 px-6 py-10">
+                    <div class="text-center">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M1.5 6a2.25 2.25 0 012.25-2.25h16.5A2.25 2.25 0 0122.5 6v12a2.25 2.25 0 01-2.25 2.25H3.75A2.25 2.25 0 011.5 18V6zM3 16.06V18c0 .414.336.75.75.75h16.5A.75.75 0 0021 18v-1.94l-2.69-2.689a1.5 1.5 0 00-2.12 0l-.88.879.97.97a.75.75 0 11-1.06 1.06l-5.16-5.159a1.5 1.5 0 00-2.12 0L3 16.061zm10.125-7.81a1.125 1.125 0 112.25 0 1.125 1.125 0 01-2.25 0z" clip-rule="evenodd" />
+                        </svg>
+                        <div class="mt-4 flex text-sm leading-6 text-gray-600">
+                            <label for="file-upload" class="relative cursor-pointer rounded-md bg-white font-semibold text-[#6B8A7A] focus-within:outline-none focus-within:ring-2 focus-within:ring-[#6B8A7A] focus-within:ring-offset-2 hover:text-[#A87676]">
+                                <span>Upload a file</span>
+                                <input id="file-upload" name="file-upload" type="file" class="sr-only" accept="image/*">
+                            </label>
+                            <p class="pl-1">or drag and drop</p>
+                        </div>
+                        <p class="text-xs leading-5 text-gray-600">e.g., "lion.jpg", "polar_bear.png"</p>
+                    </div>
+                </div>
+                <div id="upload-status" class="mt-6 text-center"></div>
+                <div id="image-preview-container" class="mt-4 text-center hidden">
+                    <img id="image-preview" class="max-h-60 mx-auto rounded-lg shadow-md" />
+                </div>
+            </section>
+        </div>
+
+        <!-- Step 2: Simulation Screen (Initially Hidden) -->
+        <div id="simulation-screen" class="hidden opacity-0">
+            <header class="text-center mb-10">
+                <h1 id="sim-header" class="text-4xl md:text-5xl font-bold text-[#A87676] mb-2"></h1>
+                <p class="text-lg text-gray-600 max-w-3xl mx-auto">An interactive simulation with an AI Ecologist.</p>
+            </header>
+
+            <section id="simulation-control" class="mb-12 p-6 bg-white/50 rounded-2xl shadow-sm">
+                <h2 class="text-2xl font-bold mb-4 text-center text-gray-700">Ecosystem Simulation Controls</h2>
+                <p class="text-center text-gray-600 mb-6">Toggle species to simulate their removal. Your selections are saved automatically.</p>
+                <div id="species-toggles" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+            </section>
+
+            <section id="ecosystem-model" class="mb-16">
+                <h2 class="text-3xl font-bold text-center mb-8 text-gray-800">Ecosystem Food Web</h2>
+                <div id="food-web-container" class="p-4 md:p-8 bg-white rounded-2xl shadow-lg"></div>
+            </section>
+
+            <section id="population-dynamics" class="mb-16">
+                <h2 class="text-3xl font-bold text-center mb-8 text-gray-800">AI Model: Predicted Population Impact</h2>
+                <p class="text-center text-gray-600 max-w-3xl mx-auto mb-8">This chart shows the relative change in species populations as predicted by our AI Ecologist.</p>
+                <div class="p-4 md:p-8 bg-white rounded-2xl shadow-lg">
+                    <div class="chart-container">
+                        <canvas id="populationChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section id="consequences" class="mb-16">
+                <h2 class="text-3xl font-bold text-center mb-8 text-gray-800">AI Ecologist: Consequences Analysis</h2>
+                <div id="consequences-text" class="max-w-4xl mx-auto bg-white p-6 md:p-8 rounded-2xl shadow-lg prose max-w-none text-gray-700"></div>
+            </section>
+        </div>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const uploadScreen = document.getElementById('upload-screen');
+            const simulationScreen = document.getElementById('simulation-screen');
+            const fileUpload = document.getElementById('file-upload');
+            const uploadStatus = document.getElementById('upload-status');
+            const imagePreview = document.getElementById('image-preview');
+            const imagePreviewContainer = document.getElementById('image-preview-container');
+
+            let speciesState = {};
+            let currentEcosystem = null;
+            let populationChart = null;
+
+            fileUpload.addEventListener('change', (e) => {
+                handleFileUpload(e.target.files[0]);
+            });
+
+            function handleFileUpload(file) {
+                if (!file) return;
+
+                imagePreview.src = URL.createObjectURL(file);
+                imagePreviewContainer.classList.remove('hidden');
+                
+                const filename = file.name.split('.')[0].replace(/[_-\s]/g, ' ').trim();
+                if (!filename) {
+                    uploadStatus.innerHTML = `<p class="text-red-600">Invalid filename. Please use a descriptive name like "lion.jpg".</p>`;
+                    return;
+                }
+                const identifiedSpecies = filename.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+
+                uploadStatus.innerHTML = `<div class="flex justify-center items-center"><div class="spinner"></div><p class="ml-4">Identified: ${identifiedSpecies}. AI Ecologist is building the ecosystem...</p></div>`;
+
+                setTimeout(async () => {
+                    try {
+                        const ecosystem = await generateEcosystem(identifiedSpecies);
+                        
+                        if (!ecosystem || !ecosystem.species || ecosystem.species.length === 0) {
+                            throw new Error("AI failed to generate a valid ecosystem structure.");
+                        }
+                        uploadStatus.innerHTML = `<p class="text-green-600 font-semibold">Successfully built the ${ecosystem.title} model!</p>`;
+                        
+                        setTimeout(() => {
+                            launchSimulation(ecosystem);
+                        }, 1500);
+                    } catch (error) {
+                        console.error("Ecosystem Generation Error:", error);
+                        uploadStatus.innerHTML = `<p class="text-red-600">Could not build an ecosystem for "${identifiedSpecies}". Please try another species.</p>`;
+                    }
+                }, 1000);
+            }
+
+            async function generateEcosystem(speciesName) {
+                const prompt = `
+                    Act as an ecologist. A user has identified a "${speciesName}". 
+                    Create a simplified food web with this species as a key member. Include 6-8 other relevant species from its natural habitat, covering different trophic levels (producers, herbivores, other predators).
+                    Provide this as a JSON object with the following structure: 
+                    { 
+                        "title": "Name of the Ecosystem (e.g., African Savannah)",
+                        "species": ["Species 1", "Species 2", ...],
+                        "layout": [["Level 1 Species"], ["Level 2 Species"], ["Level 3 Species"]],
+                        "roles": { "Species 1": "role", "Species 2": "role", ... } 
+                    }
+                    The roles must be one of: 'apex', 'meso', 'herbivore', 'producer'. The layout should group species by trophic level.
+                `;
+
+                let chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
+                const payload = {
+                    contents: chatHistory,
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                    }
+                };
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error(`Ecosystem generation failed`);
+                
+                const result = await response.json();
+                return JSON.parse(result.candidates[0].content.parts[0].text);
+            }
+
+            function launchSimulation(ecosystem) {
+                currentEcosystem = ecosystem;
+                uploadScreen.style.opacity = '0';
+                setTimeout(() => {
+                    uploadScreen.classList.add('hidden');
+                    simulationScreen.classList.remove('hidden');
+                    buildSimulationUI();
+                    setTimeout(() => simulationScreen.style.opacity = '1', 50);
+                }, 500);
+            }
+
+            function buildSimulationUI() {
+                document.getElementById('sim-header').textContent = currentEcosystem.title;
+                buildFoodWeb();
+                initializeToggles();
+                initializeChart();
+                updateSimulation();
+            }
+            
+            function buildFoodWeb() {
+                const container = document.getElementById('food-web-container');
+                container.innerHTML = '';
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-1 md:grid-cols-3 gap-8 items-center text-center';
+
+                currentEcosystem.layout.forEach((level, index) => {
+                    const levelContainer = document.createElement('div');
+                    levelContainer.className = 'space-y-4';
+                    
+                    if (index > 0 && window.innerWidth >= 768) {
+                        const arrowContainer = document.createElement('div');
+                        arrowContainer.className = 'flex justify-center items-center h-full';
+                        const arrow = document.createElement('div');
+                        arrow.className = 'arrow text-4xl text-gray-400';
+                        arrow.innerHTML = '↓';
+                        arrowContainer.appendChild(arrow);
+                        grid.appendChild(arrowContainer);
+                    } else if (index > 0) {
+                         const arrow = document.createElement('div');
+                        arrow.className = 'arrow text-4xl text-gray-400';
+                        arrow.innerHTML = '↓';
+                        levelContainer.appendChild(arrow);
+                    }
+                    
+                    const speciesGroup = document.createElement('div');
+                    speciesGroup.className = 'space-y-4';
+
+                    level.forEach(species => {
+                        const role = currentEcosystem.roles[species] || 'unknown';
+                        const node = document.createElement('div');
+                        node.id = `node-${species.replace(/\s/g, '')}`;
+                        node.dataset.species = species;
+                        node.className = `species-node border-${role} p-3 rounded-lg w-48 mx-auto`;
+                        node.innerHTML = `
+                            <h3 class="font-bold text-lg">${species}</h3>
+                            <span class="text-sm font-semibold bg-${role} px-2 py-0.5 rounded-full">${role.charAt(0).toUpperCase() + role.slice(1)}</span>
+                        `;
+                        speciesGroup.appendChild(node);
+                    });
+                    levelContainer.appendChild(speciesGroup);
+                    grid.appendChild(levelContainer);
+                });
+                 container.appendChild(grid);
+            }
+
+            function initializeToggles() {
+                const container = document.getElementById('species-toggles');
+                container.innerHTML = '';
+                const savedState = JSON.parse(localStorage.getItem(currentEcosystem.title));
+
+                currentEcosystem.species.forEach(species => {
+                    speciesState[species] = savedState ? savedState[species] !== false : true; 
+
+                    const toggleContainer = document.createElement('div');
+                    toggleContainer.className = 'flex items-center justify-between bg-gray-100 p-2 rounded-lg';
+                    
+                    const label = document.createElement('label');
+                    label.textContent = species;
+                    label.className = 'text-sm font-medium text-gray-800';
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.checked = speciesState[species];
+                    checkbox.className = 'toggle-checkbox h-4 w-4 rounded border-gray-300 text-[#6B8A7A] focus:ring-[#6B8A7A]';
+                    
+                    toggleContainer.appendChild(label);
+                    toggleContainer.appendChild(checkbox);
+                    container.appendChild(toggleContainer);
+
+                    checkbox.addEventListener('change', (e) => {
+                        speciesState[species] = e.target.checked;
+                        localStorage.setItem(currentEcosystem.title, JSON.stringify(speciesState));
+                        updateSimulation();
+                    });
+                });
+            }
+
+            function initializeChart() {
+                const ctx = document.getElementById('populationChart').getContext('2d');
+                if (populationChart) {
+                    populationChart.destroy();
+                }
+                populationChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: currentEcosystem.species,
+                        datasets: [{
+                            label: 'Relative Population Change',
+                            data: [],
+                            backgroundColor: 'rgba(200, 200, 200, 0.6)',
+                            borderColor: 'rgb(200, 200, 200)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true, title: { display: true, text: 'Change from Baseline' } } },
+                        plugins: { 
+                            legend: { display: false }, 
+                            tooltip: { 
+                                callbacks: { 
+                                    label: function(context) { 
+                                        let value = context.parsed.y; 
+                                        if (value <= -10) return ' Removed';
+                                        if (value > 0) return ` Increase`; 
+                                        if (value < 0) return ` Decrease`; 
+                                        return ' Stable'; 
+                                    } 
+                                } 
+                            } 
+                        }
+                    }
+                });
+            }
+
+            async function updateSimulation() {
+                const consequencesText = document.getElementById('consequences-text');
+                consequencesText.innerHTML = '<div class="flex justify-center items-center"><div class="spinner"></div><p class="ml-4">AI Ecologist is analyzing the scenario...</p></div>';
+                
+                const presentSpecies = currentEcosystem.species.filter(s => speciesState[s]);
+                const removedSpecies = currentEcosystem.species.filter(s => !speciesState[s]);
+                
+                let populationChanges = {};
+
+                const prompt = `
+                    Act as an ecologist analyzing a simplified food web for the ${currentEcosystem.title}. The following species have been removed: ${removedSpecies.join(', ') || 'None'}. 
+                    The remaining species are: ${presentSpecies.join(', ')}.
+                    Provide a step-by-step analysis of the likely trophic cascade.
+                    Then, provide a JSON object summarizing the population changes for the *remaining* species. Use a scale from -10 (major decrease) to 10 (major increase), with 0 being stable.
+                    The JSON object must be structured like this: { "analysisText": "Your detailed analysis here...", "populationChanges": { "Species Name": change_value, ... } }
+                `;
+
+                try {
+                    let chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
+                    const payload = { 
+                        contents: chatHistory,
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    "analysisText": { "type": "STRING" },
+                                    "populationChanges": {
+                                        "type": "OBJECT",
+                                        properties: currentEcosystem.species.reduce((acc, label) => {
+                                            acc[label] = { "type": "NUMBER" };
+                                            return acc;
+                                        }, {})
+                                    }
+                                }
+                            }
+                        }
+                    };
+                    const apiKey = "";
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                    
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error(`API request failed`);
+                    
+                    const result = await response.json();
+                    const aiResponse = JSON.parse(result.candidates[0].content.parts[0].text);
+                    populationChanges = aiResponse.populationChanges;
+                    consequencesText.innerHTML = aiResponse.analysisText.replace(/\n/g, '<br>');
+
+                } catch(error) {
+                    console.error("AI Ecologist Error:", error);
+                    consequencesText.innerHTML = '<p class="text-red-500">Error contacting the AI ecologist. Please try again later.</p>';
+                }
+
+                currentEcosystem.species.forEach(species => {
+                    const node = document.getElementById(`node-${species.replace(/\s/g, '')}`);
+                    if (speciesState[species]) {
+                        node.classList.remove('fade-out');
+                    } else {
+                        node.classList.add('fade-out');
+                        populationChanges[species] = -10;
+                    }
+                });
+                
+                const chartData = currentEcosystem.species.map(s => populationChanges[s] || 0);
+                
+                const newColors = chartData.map(value => {
+                    if (value <= -10) return 'rgba(108, 117, 125, 0.6)';
+                    if (value < 0) return 'rgba(220, 53, 69, 0.6)';
+                    if (value > 0) return 'rgba(25, 135, 84, 0.6)';
+                    return 'rgba(200, 200, 200, 0.6)';
+                });
+                const newBorders = chartData.map(value => {
+                    if (value <= -10) return 'rgb(108, 117, 125)';
+                    if (value < 0) return 'rgb(220, 53, 69)';
+                    if (value > 0) return 'rgb(25, 135, 84)';
+                    return 'rgb(200, 200, 200)';
+                });
+                
+                populationChart.data.datasets[0].data = chartData;
+                populationChart.data.datasets[0].backgroundColor = newColors;
+                populationChart.data.datasets[0].borderColor = newBorders;
+                populationChart.update();
+            }
+        });
+    </script>
+</body>
+</html>
